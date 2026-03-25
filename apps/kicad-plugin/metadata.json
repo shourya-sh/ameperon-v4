@@ -1,0 +1,20 @@
+{
+  "identifier": "com.amperon.kicad-plugin",
+  "name": "Amperon",
+  "description": "AI-native circuit designer — generate circuits from natural language prompts",
+  "description_full": "Amperon embeds an AI circuit design engine directly into KiCad. Describe what you want in plain English and get back a validated circuit schematic, HDL representation, and KiCad schematic file. Powered by Gemini + deterministic circuit logic.",
+  "version": "0.1.0",
+  "status": "stable",
+  "author": {
+    "name": "Amperon",
+    "contact": {}
+  },
+  "maintainer": {
+    "name": "Amperon",
+    "contact": {}
+  },
+  "license": "MIT",
+  "resources": {},
+  "tags": ["ai", "circuit-design", "llm", "schematic"],
+  "category": "Schematic"
+}

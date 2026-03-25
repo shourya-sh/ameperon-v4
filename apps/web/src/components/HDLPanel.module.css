@@ -1,0 +1,105 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #0d0d16;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.lang {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-family: var(--font-mono);
+}
+
+.lineCount {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.copyBtn {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: all 0.15s;
+}
+
+.copyBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.emptyCode {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.scroller {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 0;
+}
+
+.codeTable {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.line:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.lineNum {
+  padding: 0 16px 0 12px;
+  color: var(--text-muted);
+  text-align: right;
+  user-select: none;
+  vertical-align: top;
+  min-width: 40px;
+  font-size: 11px;
+  opacity: 0.5;
+  white-space: nowrap;
+}
+
+.lineCode {
+  padding: 0 24px 0 8px;
+  color: var(--text-primary);
+  white-space: pre;
+}
+
+/* Syntax highlighting classes */
+.lineCode :global(.kw)      { color: #c792ea; font-weight: 600; }
+.lineCode :global(.type)    { color: #82aaff; }
+.lineCode :global(.str)     { color: #c3e88d; }
+.lineCode :global(.num)     { color: #f78c6c; }
+.lineCode :global(.comment) { color: #546e7a; font-style: italic; }
+.lineCode :global(.param)   { color: #ffcb6b; }
+.lineCode :global(.pin)     { color: #89ddff; }
