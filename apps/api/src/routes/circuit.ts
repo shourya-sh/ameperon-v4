@@ -1,62 +1,39 @@
 // =============================================================================
-// Circuit API Routes
+// Circuit API Routes — graph-based, works with any prompt
 // =============================================================================
 
 import { Router } from "express";
-import type { AgentIntent } from "@amperon/schema";
-import { validateCircuit } from "@amperon/schema";
-import { buildCircuit, getAvailableTemplates } from "@amperon/circuit";
-import { generateHDL } from "@amperon/hdl";
-import { parseIntent, parseIntentLocal } from "@amperon/agent";
-import { generateKicadSchematic } from "@amperon/translator-kicad";
-import { toRenderCircuit } from "@amperon/translator-json";
+import { parseCircuitFromPrompt, parseCircuitLocal } from "@amperon/agent";
 
 export const circuitRoutes = Router();
 
 // ---------------------------------------------------------------------------
-// POST /api/circuit/generate — full pipeline: prompt → circuit → all outputs
+// POST /api/circuit/generate — prompt → circuit graph
 // ---------------------------------------------------------------------------
 
 circuitRoutes.post("/generate", async (req, res) => {
   try {
-    const { prompt } = req.body;
+    const { prompt, history } = req.body;
     if (!prompt || typeof prompt !== "string") {
       res.status(400).json({ error: "Missing 'prompt' in request body" });
       return;
     }
 
-    // Step 1: Parse intent (Gemini if available, else local fallback)
-    let intent: AgentIntent;
     const apiKey = process.env.GEMINI_API_KEY;
+    let result;
+
     if (apiKey && apiKey !== "your_gemini_api_key_here") {
       try {
-        intent = await parseIntent(prompt, apiKey);
+        result = await parseCircuitFromPrompt(prompt, apiKey, history);
       } catch (err) {
-        console.warn("Gemini failed, falling back to local parser:", err);
-        intent = parseIntentLocal(prompt);
+        console.warn("Gemini failed, using local fallback:", err);
+        result = parseCircuitLocal(prompt);
       }
     } else {
-      intent = parseIntentLocal(prompt);
+      result = parseCircuitLocal(prompt);
     }
 
-    // Step 2: Build circuit (deterministic engine)
-    const { circuit, validation } = buildCircuit(intent);
-
-    // Step 3: Generate HDL
-    const hdl = generateHDL(circuit);
-
-    // Step 4: Generate outputs
-    const kicadSchematic = generateKicadSchematic(circuit);
-    const renderData = toRenderCircuit(circuit);
-
-    res.json({
-      intent,
-      circuit,
-      validation,
-      hdl,
-      kicadSchematic,
-      renderData,
-    });
+    res.json(result);
   } catch (err: any) {
     console.error("Circuit generation error:", err);
     res.status(500).json({ error: err.message ?? "Internal server error" });
@@ -64,73 +41,66 @@ circuitRoutes.post("/generate", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// POST /api/circuit/from-intent — build from pre-parsed intent
+// GET /api/circuit/components — list all supported component types
 // ---------------------------------------------------------------------------
 
-circuitRoutes.post("/from-intent", (req, res) => {
-  try {
-    const intent = req.body as AgentIntent;
-    if (!intent.intent) {
-      res.status(400).json({ error: "Missing 'intent' field" });
-      return;
-    }
-
-    const { circuit, validation } = buildCircuit(intent);
-    const hdl = generateHDL(circuit);
-    const kicadSchematic = generateKicadSchematic(circuit);
-    const renderData = toRenderCircuit(circuit);
-
-    res.json({ circuit, validation, hdl, kicadSchematic, renderData });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
+circuitRoutes.get("/components", (_req, res) => {
+  res.json({ components: COMPONENT_LIST });
 });
 
 // ---------------------------------------------------------------------------
-// POST /api/circuit/validate — validate a circuit schema
+// Component catalogue (used by the sidebar)
 // ---------------------------------------------------------------------------
 
-circuitRoutes.post("/validate", (req, res) => {
-  try {
-    const result = validateCircuit(req.body);
-    res.json(result);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-// ---------------------------------------------------------------------------
-// GET /api/circuit/templates — list available templates
-// ---------------------------------------------------------------------------
-
-circuitRoutes.get("/templates", (_req, res) => {
-  res.json({ templates: getAvailableTemplates() });
-});
-
-// ---------------------------------------------------------------------------
-// POST /api/circuit/export/kicad — export circuit to .kicad_sch
-// ---------------------------------------------------------------------------
-
-circuitRoutes.post("/export/kicad", (req, res) => {
-  try {
-    const kicad = generateKicadSchematic(req.body);
-    res.setHeader("Content-Type", "application/x-kicad-schematic");
-    res.setHeader("Content-Disposition", 'attachment; filename="amperon-circuit.kicad_sch"');
-    res.send(kicad);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ---------------------------------------------------------------------------
-// POST /api/circuit/hdl — generate HDL from circuit
-// ---------------------------------------------------------------------------
-
-circuitRoutes.post("/hdl", (req, res) => {
-  try {
-    const hdl = generateHDL(req.body);
-    res.json({ hdl });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
+const COMPONENT_LIST = [
+  // Power
+  { type: "battery",            name: "Battery",            category: "power",    connections: 2 },
+  { type: "dc-power-supply",    name: "DC Power Supply",    category: "power",    connections: 2 },
+  { type: "ac-dc-converter",    name: "AC-DC Converter",    category: "power",    connections: 4 },
+  { type: "buck-converter",     name: "Buck Converter",     category: "power",    connections: 4 },
+  { type: "boost-converter",    name: "Boost Converter",    category: "power",    connections: 4 },
+  { type: "buck-boost-converter",name:"Buck-Boost",         category: "power",    connections: 4 },
+  { type: "ldo",                name: "LDO Regulator",      category: "power",    connections: 3 },
+  { type: "ground",             name: "Ground",             category: "power",    connections: 1 },
+  // Passive
+  { type: "resistor",           name: "Resistor",           category: "passive",  connections: 2 },
+  { type: "capacitor",          name: "Capacitor",          category: "passive",  connections: 2 },
+  { type: "inductor",           name: "Inductor",           category: "passive",  connections: 2 },
+  { type: "potentiometer",      name: "Potentiometer",      category: "passive",  connections: 3 },
+  { type: "fuse",               name: "Fuse",               category: "passive",  connections: 2 },
+  // Switches
+  { type: "switch",             name: "Switch",             category: "switch",   connections: 2 },
+  { type: "pushbutton",         name: "Push Button",        category: "switch",   connections: 2 },
+  { type: "relay",              name: "Relay",              category: "switch",   connections: 3 },
+  { type: "e-stop",             name: "E-Stop",             category: "switch",   connections: 2 },
+  // Output
+  { type: "led",                name: "LED",                category: "output",   connections: 2 },
+  { type: "motor",              name: "DC Motor",           category: "output",   connections: 2 },
+  { type: "buzzer",             name: "Buzzer",             category: "output",   connections: 2 },
+  { type: "speaker",            name: "Speaker",            category: "output",   connections: 2 },
+  { type: "lightbulb",          name: "Light Bulb",         category: "output",   connections: 2 },
+  // Drivers
+  { type: "h-bridge",           name: "H-Bridge",           category: "driver",   connections: 4 },
+  { type: "stepper-driver",     name: "Stepper Driver",     category: "driver",   connections: 4 },
+  { type: "solenoid-driver",    name: "Solenoid Driver",    category: "driver",   connections: 2 },
+  // Analog
+  { type: "opamp",              name: "Op-Amp",             category: "analog",   connections: 5 },
+  { type: "comparator",         name: "Comparator",         category: "analog",   connections: 3 },
+  { type: "transistor",         name: "Transistor",         category: "analog",   connections: 3 },
+  // Digital
+  { type: "microcontroller",    name: "Microcontroller",    category: "digital",  connections: 8 },
+  { type: "and-gate",           name: "AND Gate",           category: "digital",  connections: 3 },
+  { type: "or-gate",            name: "OR Gate",            category: "digital",  connections: 3 },
+  { type: "not-gate",           name: "NOT Gate",           category: "digital",  connections: 2 },
+  // Sensors
+  { type: "temperature-sensor", name: "Temp Sensor",        category: "sensor",   connections: 3 },
+  { type: "pressure-sensor",    name: "Pressure Sensor",    category: "sensor",   connections: 3 },
+  { type: "current-sensor",     name: "Current Sensor",     category: "sensor",   connections: 2 },
+  // Protection
+  { type: "diode",              name: "Diode",              category: "protection",connections: 2 },
+  { type: "flyback-diode",      name: "Flyback Diode",      category: "protection",connections: 2 },
+  { type: "tvs-diode",          name: "TVS Diode",          category: "protection",connections: 2 },
+  // Measurement
+  { type: "voltmeter",          name: "Voltmeter",          category: "measurement",connections: 2 },
+  { type: "ammeter",            name: "Ammeter",            category: "measurement",connections: 2 },
+];

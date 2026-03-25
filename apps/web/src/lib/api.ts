@@ -1,35 +1,26 @@
 // =============================================================================
-// API client for the Amperon backend
+// API client
 // =============================================================================
 
 const API_BASE = "/api";
 
-export interface GenerateResponse {
-  intent: {
-    intent: string;
-    parameters: Record<string, number | string>;
-    constraints: string[];
-    rawPrompt: string;
-  };
-  circuit: any;
-  validation: { valid: boolean; errors: any[] };
-  hdl: string;
-  kicadSchematic: string;
-  renderData: {
-    id: string;
-    name: string;
-    description: string;
-    nodes: any[];
-    wires: any[];
-    bounds: { width: number; height: number };
-  };
+export interface CircuitApiResponse {
+  type: string;
+  mode?: string;
+  components: { type: string; label?: string; properties?: Record<string, string | number> }[];
+  connections: { from: number; to: number }[];
+  message: string;
+  rawPrompt: string;
 }
 
-export async function generateCircuit(prompt: string): Promise<GenerateResponse> {
+export async function generateCircuit(
+  prompt: string,
+  history?: { role: string; text: string }[]
+): Promise<CircuitApiResponse> {
   const res = await fetch(`${API_BASE}/circuit/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({ prompt, history }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
@@ -38,16 +29,8 @@ export async function generateCircuit(prompt: string): Promise<GenerateResponse>
   return res.json();
 }
 
-export async function pushToBridge(circuit: any, kicadSchematic: string): Promise<void> {
-  await fetch(`${API_BASE}/bridge/push`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ circuit, kicadSchematic }),
-  });
-}
-
-export async function getTemplates(): Promise<string[]> {
-  const res = await fetch(`${API_BASE}/circuit/templates`);
+export async function fetchComponents() {
+  const res = await fetch(`${API_BASE}/circuit/components`);
   const data = await res.json();
-  return data.templates;
+  return data.components as { type: string; name: string; category: string; connections: number }[];
 }
