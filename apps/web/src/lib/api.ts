@@ -11,6 +11,8 @@ export interface CircuitApiResponse {
   connections: { from: number; to: number }[];
   message: string;
   rawPrompt: string;
+  hdl?: string;
+  kicadSchematic?: string;
 }
 
 export async function generateCircuit(

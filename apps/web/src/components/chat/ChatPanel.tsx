@@ -54,7 +54,7 @@ export function ChatPanel() {
       // Build React Flow graph
       if (result.type === "build_circuit" || result.type === "modify_circuit") {
         const { nodes, edges } = buildReactFlowGraph(result);
-        setResult(nodes, edges, result.message);
+        setResult(nodes, edges, result.message, result.hdl ?? "", result.kicadSchematic ?? "");
       } else {
         setGenerating(false);
       }

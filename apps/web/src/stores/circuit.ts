@@ -1,5 +1,5 @@
 // =============================================================================
-// Circuit Store — Zustand state for the React Flow canvas
+// Circuit Store — Zustand state for the React Flow canvas + HDL/KiCad output
 // =============================================================================
 
 import { create } from "zustand";
@@ -18,11 +18,13 @@ export interface CircuitState {
   isGenerating: boolean;
   lastMessage: string;
   error: string | null;
+  hdl: string;
+  kicadSchematic: string;
 
   setNodes: (nodes: Node<ComponentMeta>[]) => void;
   setEdges: (edges: Edge[]) => void;
   setGenerating: (v: boolean) => void;
-  setResult: (nodes: Node<ComponentMeta>[], edges: Edge[], message: string) => void;
+  setResult: (nodes: Node<ComponentMeta>[], edges: Edge[], message: string, hdl: string, kicadSchematic: string) => void;
   setError: (e: string | null) => void;
   clearCanvas: () => void;
 }
@@ -33,12 +35,14 @@ export const useCircuitStore = create<CircuitState>((set) => ({
   isGenerating: false,
   lastMessage: "",
   error: null,
+  hdl: "",
+  kicadSchematic: "",
 
   setNodes: (nodes) => set({ nodes }),
   setEdges: (edges) => set({ edges }),
   setGenerating: (isGenerating) => set({ isGenerating }),
   setError: (error) => set({ error }),
-  setResult: (nodes, edges, lastMessage) =>
-    set({ nodes, edges, lastMessage, isGenerating: false, error: null }),
-  clearCanvas: () => set({ nodes: [], edges: [], lastMessage: "", error: null }),
+  setResult: (nodes, edges, lastMessage, hdl, kicadSchematic) =>
+    set({ nodes, edges, lastMessage, hdl, kicadSchematic, isGenerating: false, error: null }),
+  clearCanvas: () => set({ nodes: [], edges: [], lastMessage: "", hdl: "", kicadSchematic: "", error: null }),
 }));

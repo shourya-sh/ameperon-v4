@@ -46,7 +46,7 @@ const CircuitNode = ({ data, selected }: NodeProps<ComponentMeta>) => {
         id="input"
         style={{
           background: color,
-          border: "2px solid #0d0d16",
+          border: "2px solid #0d1117",
           width: 10,
           height: 10,
           borderRadius: "50%",
@@ -61,7 +61,7 @@ const CircuitNode = ({ data, selected }: NodeProps<ComponentMeta>) => {
         id="top"
         style={{
           background: color,
-          border: "2px solid #0d0d16",
+          border: "2px solid #0d1117",
           width: 8,
           height: 8,
           borderRadius: "50%",
@@ -81,7 +81,7 @@ const CircuitNode = ({ data, selected }: NodeProps<ComponentMeta>) => {
       {/* Label */}
       <div
         style={{
-          background: "rgba(13,13,22,0.92)",
+          background: "rgba(13,17,23,0.92)",
           border: `1px solid ${color}55`,
           borderRadius: 4,
           padding: "2px 8px",
@@ -108,7 +108,7 @@ const CircuitNode = ({ data, selected }: NodeProps<ComponentMeta>) => {
         id="bottom"
         style={{
           background: color,
-          border: "2px solid #0d0d16",
+          border: "2px solid #0d1117",
           width: 8,
           height: 8,
           borderRadius: "50%",
@@ -123,7 +123,7 @@ const CircuitNode = ({ data, selected }: NodeProps<ComponentMeta>) => {
         id="output"
         style={{
           background: color,
-          border: "2px solid #0d0d16",
+          border: "2px solid #0d1117",
           width: 10,
           height: 10,
           borderRadius: "50%",

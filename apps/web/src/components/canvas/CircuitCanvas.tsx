@@ -35,7 +35,7 @@ export function CircuitCanvas() {
   const onConnect = useCallback(
     (connection: Connection) => {
       const newEdges = addEdge(
-        { ...connection, type: "smoothstep", style: { stroke: "#6c5ce7", strokeWidth: 2 } },
+        { ...connection, type: "smoothstep", style: { stroke: "#22c55e", strokeWidth: 2 } },
         storeEdges
       );
       setStoreEdges(newEdges);
@@ -86,26 +86,26 @@ export function CircuitCanvas() {
         fitViewOptions={{ padding: 0.15 }}
         minZoom={0.2}
         maxZoom={3}
-        style={{ background: "#0a0a0f" }}
+        style={{ background: "#0d1117" }}
         proOptions={{ hideAttribution: true }}
       >
         <Background
           variant={BackgroundVariant.Dots}
           gap={20}
           size={1}
-          color="#2a2a4a"
+          color="#21262d"
         />
         <Controls
           style={{
-            background: "#12121a",
-            border: "1px solid #2a2a4a",
+            background: "#161b22",
+            border: "1px solid #30363d",
             borderRadius: 8,
           }}
         />
         <MiniMap
           style={{
-            background: "#12121a",
-            border: "1px solid #2a2a4a",
+            background: "#161b22",
+            border: "1px solid #30363d",
             borderRadius: 8,
           }}
           nodeColor={(n) => {
