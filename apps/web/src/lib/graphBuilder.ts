@@ -18,8 +18,9 @@ export const CATEGORY_COLORS: Record<string, string> = {
   sensor:      "#10b981",
   switch:      "#84cc16",
   protection:  "#ec4899",
-  measurement: "#0ea5e9",
-  default:     "#9ca3af",
+  measurement:    "#0ea5e9",
+  communication:  "#0891b2",
+  default:        "#9ca3af",
 };
 
 // Component type → category
@@ -34,7 +35,7 @@ const TYPE_CATEGORY: Record<string, string> = {
   "resistive-load": "output", "inductive-load": "output", "led-indicator": "output",
   "h-bridge": "driver", "half-bridge": "driver", "low-side-switch": "driver",
   "high-side-switch": "driver", "solenoid-driver": "driver", "stepper-driver": "driver",
-  relay: "driver", transformer: "driver",
+  relay: "driver", transformer: "power",
   opamp: "analog", comparator: "analog", "instrumentation-amplifier": "analog",
   "analog-mux": "analog", "rc-lpf": "analog", "lc-filter": "analog",
   transistor: "analog",
@@ -49,8 +50,8 @@ const TYPE_CATEGORY: Record<string, string> = {
   "reverse-polarity": "protection",
   voltmeter: "measurement", ammeter: "measurement",
   connector: "passive", "terminal-block": "passive",
-  uart: "digital", rs485: "digital", can: "digital", spi: "digital",
-  i2c: "digital", ethernet: "digital",
+  uart: "communication", rs485: "communication", can: "communication",
+  spi: "communication", i2c: "communication", ethernet: "communication",
 };
 
 export function getCategoryForType(type: string): string {
@@ -113,14 +114,20 @@ export function buildReactFlowGraph(
   }));
 
   const edges: Edge[] = connections.map((conn, i) => {
-    const color = EDGE_COLORS[i % EDGE_COLORS.length];
+    // Color wires by source component category (like real schematics)
+    const srcComp = components[conn.from];
+    const srcCat = srcComp ? getCategoryForType(srcComp.type) : "default";
+    const color = CATEGORY_COLORS[srcCat] ?? "#8b949e";
+
     return {
       id: `edge-${i}`,
       source: `node-${conn.from}`,
       target: `node-${conn.to}`,
-      type: "smoothstep",
+      sourceHandle: "output",
+      targetHandle: "input",
+      type: "step",          // right-angle routing like real schematics
       animated: false,
-      style: { stroke: color, strokeWidth: 2 },
+      style: { stroke: color, strokeWidth: 2, opacity: 0.85 },
     };
   });
 
