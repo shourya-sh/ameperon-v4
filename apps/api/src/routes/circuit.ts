@@ -266,17 +266,23 @@ circuitRoutes.post("/generate", async (req, res) => {
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
-    let result;
 
-    if (apiKey && apiKey !== "your_gemini_api_key_here") {
-      try {
-        result = await parseCircuitFromPrompt(prompt, apiKey, history);
-      } catch (err) {
-        console.warn("Gemini failed, using local fallback:", err);
-        result = parseCircuitLocal(prompt);
-      }
-    } else {
-      result = parseCircuitLocal(prompt);
+    // No API key → return a helpful error (not a broken circuit)
+    if (!apiKey || apiKey === "your_gemini_api_key_here" || apiKey.trim() === "") {
+      res.status(402).json({
+        error: "NO_API_KEY",
+        message: "Add your Gemini API key to generate circuits. Create a .env file in apps/api/ with: GEMINI_API_KEY=your_key_here\n\nGet a free key at https://aistudio.google.com/apikey",
+      });
+      return;
+    }
+
+    let result;
+    try {
+      result = await parseCircuitFromPrompt(prompt, apiKey, history);
+    } catch (err: any) {
+      console.error("Gemini error:", err);
+      res.status(500).json({ error: err.message ?? "Gemini generation failed" });
+      return;
     }
 
     // Generate HDL and KiCad outputs
@@ -305,53 +311,91 @@ circuitRoutes.get("/components", (_req, res) => {
 
 const COMPONENT_LIST = [
   // Power
-  { type: "battery",            name: "Battery",            category: "power",    connections: 2 },
-  { type: "dc-power-supply",    name: "DC Power Supply",    category: "power",    connections: 2 },
-  { type: "ac-dc-converter",    name: "AC-DC Converter",    category: "power",    connections: 4 },
-  { type: "buck-converter",     name: "Buck Converter",     category: "power",    connections: 4 },
-  { type: "boost-converter",    name: "Boost Converter",    category: "power",    connections: 4 },
-  { type: "buck-boost-converter",name:"Buck-Boost",         category: "power",    connections: 4 },
-  { type: "ldo",                name: "LDO Regulator",      category: "power",    connections: 3 },
-  { type: "ground",             name: "Ground",             category: "power",    connections: 1 },
+  { type: "battery",              name: "Battery",              category: "power",         connections: 2 },
+  { type: "dc-power-supply",      name: "DC Power Supply",      category: "power",         connections: 2 },
+  { type: "ac-dc-converter",      name: "AC-DC Converter",      category: "power",         connections: 4 },
+  { type: "buck-converter",       name: "Buck Converter",       category: "power",         connections: 4 },
+  { type: "boost-converter",      name: "Boost Converter",      category: "power",         connections: 4 },
+  { type: "buck-boost-converter", name: "Buck-Boost",           category: "power",         connections: 4 },
+  { type: "ldo",                  name: "LDO Regulator",        category: "power",         connections: 3 },
+  { type: "battery-charger",      name: "Battery Charger",      category: "power",         connections: 4 },
+  { type: "battery-protection",   name: "Battery Protection",   category: "power",         connections: 4 },
+  { type: "ground",               name: "Ground",               category: "power",         connections: 1 },
+  { type: "transformer",          name: "Transformer",          category: "power",         connections: 4 },
   // Passive
-  { type: "resistor",           name: "Resistor",           category: "passive",  connections: 2 },
-  { type: "capacitor",          name: "Capacitor",          category: "passive",  connections: 2 },
-  { type: "inductor",           name: "Inductor",           category: "passive",  connections: 2 },
-  { type: "potentiometer",      name: "Potentiometer",      category: "passive",  connections: 3 },
-  { type: "fuse",               name: "Fuse",               category: "passive",  connections: 2 },
+  { type: "resistor",             name: "Resistor",             category: "passive",       connections: 2 },
+  { type: "capacitor",            name: "Capacitor",            category: "passive",       connections: 2 },
+  { type: "inductor",             name: "Inductor",             category: "passive",       connections: 2 },
+  { type: "potentiometer",        name: "Potentiometer",        category: "passive",       connections: 3 },
+  { type: "fuse",                 name: "Fuse",                 category: "passive",       connections: 2 },
+  { type: "polyfuse",             name: "Polyfuse",             category: "passive",       connections: 2 },
+  { type: "connector",            name: "Connector",            category: "passive",       connections: 2 },
+  { type: "terminal-block",       name: "Terminal Block",       category: "passive",       connections: 2 },
   // Switches
-  { type: "switch",             name: "Switch",             category: "switch",   connections: 2 },
-  { type: "pushbutton",         name: "Push Button",        category: "switch",   connections: 2 },
-  { type: "relay",              name: "Relay",              category: "switch",   connections: 3 },
-  { type: "e-stop",             name: "E-Stop",             category: "switch",   connections: 2 },
+  { type: "switch",               name: "Switch",               category: "switch",        connections: 2 },
+  { type: "pushbutton",           name: "Push Button",          category: "switch",        connections: 2 },
+  { type: "relay",                name: "Relay",                category: "switch",        connections: 3 },
+  { type: "solid-state-relay",    name: "Solid State Relay",    category: "switch",        connections: 4 },
+  { type: "e-stop",               name: "E-Stop",               category: "switch",        connections: 2 },
   // Output
-  { type: "led",                name: "LED",                category: "output",   connections: 2 },
-  { type: "motor",              name: "DC Motor",           category: "output",   connections: 2 },
-  { type: "buzzer",             name: "Buzzer",             category: "output",   connections: 2 },
-  { type: "speaker",            name: "Speaker",            category: "output",   connections: 2 },
-  { type: "lightbulb",          name: "Light Bulb",         category: "output",   connections: 2 },
+  { type: "led",                  name: "LED",                  category: "output",        connections: 2 },
+  { type: "led-indicator",        name: "LED Indicator",        category: "output",        connections: 2 },
+  { type: "motor",                name: "DC Motor",             category: "output",        connections: 2 },
+  { type: "stepper-motor",        name: "Stepper Motor",        category: "output",        connections: 4 },
+  { type: "servo-motor",          name: "Servo Motor",          category: "output",        connections: 3 },
+  { type: "buzzer",               name: "Buzzer",               category: "output",        connections: 2 },
+  { type: "speaker",              name: "Speaker",              category: "output",        connections: 2 },
+  { type: "lightbulb",            name: "Light Bulb",           category: "output",        connections: 2 },
+  { type: "resistive-load",       name: "Resistive Load",       category: "output",        connections: 2 },
+  { type: "inductive-load",       name: "Inductive Load",       category: "output",        connections: 2 },
   // Drivers
-  { type: "h-bridge",           name: "H-Bridge",           category: "driver",   connections: 4 },
-  { type: "stepper-driver",     name: "Stepper Driver",     category: "driver",   connections: 4 },
-  { type: "solenoid-driver",    name: "Solenoid Driver",    category: "driver",   connections: 2 },
+  { type: "h-bridge",             name: "H-Bridge",             category: "driver",        connections: 4 },
+  { type: "half-bridge",          name: "Half Bridge",          category: "driver",        connections: 3 },
+  { type: "low-side-switch",      name: "Low-Side Switch",      category: "driver",        connections: 3 },
+  { type: "high-side-switch",     name: "High-Side Switch",     category: "driver",        connections: 3 },
+  { type: "solenoid-driver",      name: "Solenoid Driver",      category: "driver",        connections: 2 },
+  { type: "stepper-driver",       name: "Stepper Driver",       category: "driver",        connections: 4 },
   // Analog
-  { type: "opamp",              name: "Op-Amp",             category: "analog",   connections: 5 },
-  { type: "comparator",         name: "Comparator",         category: "analog",   connections: 3 },
-  { type: "transistor",         name: "Transistor",         category: "analog",   connections: 3 },
+  { type: "opamp",                name: "Op-Amp",               category: "analog",        connections: 5 },
+  { type: "comparator",           name: "Comparator",           category: "analog",        connections: 3 },
+  { type: "instrumentation-amplifier", name: "Instrumentation Amp", category: "analog",    connections: 5 },
+  { type: "analog-mux",           name: "Analog Mux",           category: "analog",        connections: 4 },
+  { type: "rc-lpf",               name: "RC Low-Pass Filter",   category: "analog",        connections: 2 },
+  { type: "lc-filter",            name: "LC Filter",            category: "analog",        connections: 2 },
+  { type: "transistor",           name: "Transistor",           category: "analog",        connections: 3 },
   // Digital
-  { type: "microcontroller",    name: "Microcontroller",    category: "digital",  connections: 8 },
-  { type: "and-gate",           name: "AND Gate",           category: "digital",  connections: 3 },
-  { type: "or-gate",            name: "OR Gate",            category: "digital",  connections: 3 },
-  { type: "not-gate",           name: "NOT Gate",           category: "digital",  connections: 2 },
+  { type: "microcontroller",      name: "Microcontroller",      category: "digital",       connections: 8 },
+  { type: "microprocessor",       name: "Microprocessor",       category: "digital",       connections: 8 },
+  { type: "fpga",                 name: "FPGA",                 category: "digital",       connections: 8 },
+  { type: "clock-oscillator",     name: "Clock Oscillator",     category: "digital",       connections: 2 },
+  { type: "reset-supervisor",     name: "Reset Supervisor",     category: "digital",       connections: 3 },
+  { type: "gpio-expander",        name: "GPIO Expander",        category: "digital",       connections: 8 },
+  { type: "and-gate",             name: "AND Gate",             category: "digital",       connections: 3 },
+  { type: "or-gate",              name: "OR Gate",              category: "digital",       connections: 3 },
+  { type: "not-gate",             name: "NOT Gate",             category: "digital",       connections: 2 },
+  { type: "nand-gate",            name: "NAND Gate",            category: "digital",       connections: 3 },
+  { type: "nor-gate",             name: "NOR Gate",             category: "digital",       connections: 3 },
+  { type: "xor-gate",             name: "XOR Gate",             category: "digital",       connections: 3 },
   // Sensors
-  { type: "temperature-sensor", name: "Temp Sensor",        category: "sensor",   connections: 3 },
-  { type: "pressure-sensor",    name: "Pressure Sensor",    category: "sensor",   connections: 3 },
-  { type: "current-sensor",     name: "Current Sensor",     category: "sensor",   connections: 2 },
+  { type: "temperature-sensor",   name: "Temp Sensor",          category: "sensor",        connections: 3 },
+  { type: "pressure-sensor",      name: "Pressure Sensor",      category: "sensor",        connections: 3 },
+  { type: "current-sensor",       name: "Current Sensor",       category: "sensor",        connections: 2 },
+  { type: "voltage-sensor",       name: "Voltage Sensor",       category: "sensor",        connections: 2 },
+  { type: "analog-sensor",        name: "Analog Sensor",        category: "sensor",        connections: 3 },
+  { type: "digital-sensor",       name: "Digital Sensor",       category: "sensor",        connections: 3 },
   // Protection
-  { type: "diode",              name: "Diode",              category: "protection",connections: 2 },
-  { type: "flyback-diode",      name: "Flyback Diode",      category: "protection",connections: 2 },
-  { type: "tvs-diode",          name: "TVS Diode",          category: "protection",connections: 2 },
+  { type: "diode",                name: "Diode",                category: "protection",    connections: 2 },
+  { type: "flyback-diode",        name: "Flyback Diode",        category: "protection",    connections: 2 },
+  { type: "tvs-diode",            name: "TVS Diode",            category: "protection",    connections: 2 },
+  { type: "reverse-polarity",     name: "Reverse Polarity",     category: "protection",    connections: 2 },
   // Measurement
-  { type: "voltmeter",          name: "Voltmeter",          category: "measurement",connections: 2 },
-  { type: "ammeter",            name: "Ammeter",            category: "measurement",connections: 2 },
+  { type: "voltmeter",            name: "Voltmeter",            category: "measurement",   connections: 2 },
+  { type: "ammeter",              name: "Ammeter",              category: "measurement",   connections: 2 },
+  // Communication
+  { type: "uart",                 name: "UART",                 category: "communication", connections: 4 },
+  { type: "rs485",                name: "RS-485",               category: "communication", connections: 4 },
+  { type: "can",                  name: "CAN Bus",              category: "communication", connections: 3 },
+  { type: "spi",                  name: "SPI",                  category: "communication", connections: 5 },
+  { type: "i2c",                  name: "I2C",                  category: "communication", connections: 4 },
+  { type: "ethernet",             name: "Ethernet",             category: "communication", connections: 4 },
 ];

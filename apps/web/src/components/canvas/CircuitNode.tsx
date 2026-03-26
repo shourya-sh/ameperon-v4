@@ -1,99 +1,123 @@
 // =============================================================================
-// CircuitNode — React Flow custom node styled like circuitco schematic nodes
-// Card style: colored border box with SVG symbol + label below
+// CircuitNode — React Flow custom node matching circuitco's visual style
+// Pure SVG symbol (no card border), colored label below, framer-motion entry
 // =============================================================================
 
-import { memo } from "react";
+import { memo, useState, useCallback, useEffect, useRef } from "react";
 import { Handle, Position } from "reactflow";
 import type { NodeProps } from "reactflow";
 import { getSymbol } from "./symbols";
 import { CATEGORY_COLORS } from "../../lib/graphBuilder";
 import type { ComponentMeta } from "../../stores/circuit";
 
-// Designator prefixes per component type (like real schematic designators)
+// Schematic designator prefixes
 const DESIGNATORS: Record<string, string> = {
-  battery: "B", resistor: "R", capacitor: "C", inductor: "L",
-  diode: "D", "flyback-diode": "D", "tvs-diode": "D", led: "D", "led-indicator": "D",
-  transistor: "Q", opamp: "U", comparator: "U", "instrumentation-amplifier": "U",
-  "analog-mux": "U", microcontroller: "U", microprocessor: "U", fpga: "U",
-  "clock-oscillator": "X", "reset-supervisor": "U", "gpio-expander": "U",
-  "and-gate": "U", "or-gate": "U", "not-gate": "U", "nand-gate": "U",
-  "nor-gate": "U", "xor-gate": "U",
+  battery: "B", "dc-power-supply": "PS", "ac-dc-converter": "PS",
   "buck-converter": "U", "boost-converter": "U", "buck-boost-converter": "U",
-  ldo: "U", "dc-power-supply": "PS", "ac-dc-converter": "PS",
-  "battery-charger": "U", "battery-protection": "U",
-  "h-bridge": "U", "half-bridge": "U", "low-side-switch": "Q", "high-side-switch": "Q",
-  "solenoid-driver": "U", "stepper-driver": "U",
+  ldo: "U", "battery-charger": "U", "battery-protection": "U", ground: "GND",
+  resistor: "R", capacitor: "C", inductor: "L", potentiometer: "RV",
+  fuse: "F", polyfuse: "F",
+  led: "D", "led-indicator": "D", diode: "D", "flyback-diode": "D",
+  "tvs-diode": "D", "reverse-polarity": "D",
+  transistor: "Q", opamp: "U", comparator: "U",
+  "instrumentation-amplifier": "U", "analog-mux": "U",
+  "rc-lpf": "FL", "lc-filter": "FL",
+  microcontroller: "U", microprocessor: "U", fpga: "U",
+  "clock-oscillator": "X", "reset-supervisor": "U", "gpio-expander": "U",
+  "and-gate": "U", "or-gate": "U", "not-gate": "U",
+  "nand-gate": "U", "nor-gate": "U", "xor-gate": "U",
+  "h-bridge": "U", "half-bridge": "U", "low-side-switch": "Q",
+  "high-side-switch": "Q", "solenoid-driver": "U", "stepper-driver": "U",
+  relay: "K", "solid-state-relay": "K", transformer: "T",
   motor: "M", "stepper-motor": "M", "servo-motor": "M",
   buzzer: "BZ", speaker: "LS", lightbulb: "LP",
-  switch: "SW", pushbutton: "SW", relay: "K", "solid-state-relay": "K", "e-stop": "SW",
-  fuse: "F", polyfuse: "F", "reverse-polarity": "D",
-  potentiometer: "RV", "resistive-load": "R", "inductive-load": "L",
-  transformer: "T", "analog-sensor": "U", "digital-sensor": "U",
-  "temperature-sensor": "U", "pressure-sensor": "U", "current-sensor": "U",
-  "voltage-sensor": "U", voltmeter: "M", ammeter: "A",
+  switch: "SW", pushbutton: "SW", "e-stop": "SW",
+  "temperature-sensor": "U", "pressure-sensor": "U",
+  "current-sensor": "U", "voltage-sensor": "U",
+  "analog-sensor": "U", "digital-sensor": "U",
+  voltmeter: "PV", ammeter: "PA",
   connector: "J", "terminal-block": "J",
+  "resistive-load": "R", "inductive-load": "L",
   uart: "U", rs485: "U", can: "U", spi: "U", i2c: "U", ethernet: "U",
-  "rc-lpf": "FL", "lc-filter": "FL",
-  ground: "GND",
 };
 
-// Short display names for the label
-const SHORT_NAMES: Record<string, string> = {
-  battery: "Battery", resistor: "Resistor", capacitor: "Capacitor",
-  inductor: "Inductor", diode: "Diode", "flyback-diode": "Flyback Diode",
-  "tvs-diode": "TVS Diode", led: "LED", "led-indicator": "LED Indicator",
+const DISPLAY_NAMES: Record<string, string> = {
+  battery: "Battery", "dc-power-supply": "DC Power Supply",
+  "ac-dc-converter": "AC-DC Converter", "buck-converter": "Buck Converter",
+  "boost-converter": "Boost Converter", "buck-boost-converter": "Buck-Boost",
+  ldo: "LDO Regulator", "battery-charger": "Battery Charger",
+  "battery-protection": "Battery Protection", ground: "Earth Ground",
+  resistor: "Resistor", capacitor: "Capacitor", inductor: "Inductor",
+  potentiometer: "Potentiometer", fuse: "Fuse", polyfuse: "Polyfuse",
+  led: "LED", "led-indicator": "LED Indicator", diode: "Diode",
+  "flyback-diode": "Flyback Diode", "tvs-diode": "TVS Diode",
+  "reverse-polarity": "Rev. Pol. Prot.",
   transistor: "Transistor", opamp: "Op-Amp", comparator: "Comparator",
   "instrumentation-amplifier": "Inst. Amp", "analog-mux": "Analog Mux",
-  microcontroller: "Microcontroller", microprocessor: "Microprocessor", fpga: "FPGA",
-  "clock-oscillator": "Clock Osc", "reset-supervisor": "Reset IC", "gpio-expander": "GPIO Exp",
+  "rc-lpf": "RC Filter", "lc-filter": "LC Filter",
+  microcontroller: "Microcontroller", microprocessor: "Microprocessor",
+  fpga: "FPGA", "clock-oscillator": "Clock Osc",
+  "reset-supervisor": "Reset Sup.", "gpio-expander": "GPIO Expander",
   "and-gate": "AND Gate", "or-gate": "OR Gate", "not-gate": "NOT Gate",
   "nand-gate": "NAND Gate", "nor-gate": "NOR Gate", "xor-gate": "XOR Gate",
-  "buck-converter": "Buck Conv.", "boost-converter": "Boost Conv.",
-  "buck-boost-converter": "Buck-Boost", ldo: "LDO Reg",
-  "dc-power-supply": "DC Supply", "ac-dc-converter": "AC-DC Conv.",
-  "battery-charger": "Charger", "battery-protection": "BMS",
-  "h-bridge": "H-Bridge", "half-bridge": "Half-Bridge",
-  "low-side-switch": "Low-Side SW", "high-side-switch": "High-Side SW",
-  "solenoid-driver": "Solenoid Drv", "stepper-driver": "Stepper Drv",
+  "h-bridge": "H-Bridge Motor Driver", "half-bridge": "Half Bridge",
+  "low-side-switch": "Low-Side Switch", "high-side-switch": "High-Side Switch",
+  "solenoid-driver": "Solenoid Driver", "stepper-driver": "Stepper Driver",
+  relay: "Relay", "solid-state-relay": "Solid State Relay",
+  transformer: "Transformer",
   motor: "DC Motor", "stepper-motor": "Stepper Motor", "servo-motor": "Servo Motor",
   buzzer: "Buzzer", speaker: "Speaker", lightbulb: "Lamp",
-  switch: "Switch", pushbutton: "Pushbutton", relay: "Relay",
-  "solid-state-relay": "SSR", "e-stop": "E-Stop",
-  fuse: "Fuse", polyfuse: "Polyfuse", "reverse-polarity": "Rev. Pol. Prot.",
-  potentiometer: "Potentiometer", "resistive-load": "Resistive Load",
-  "inductive-load": "Inductive Load", transformer: "Transformer",
-  "analog-sensor": "Analog Sensor", "digital-sensor": "Digital Sensor",
+  switch: "Switch", pushbutton: "Pushbutton", "e-stop": "E-Stop",
   "temperature-sensor": "Temp. Sensor", "pressure-sensor": "Pressure Sensor",
   "current-sensor": "Current Sensor", "voltage-sensor": "Voltage Sensor",
+  "analog-sensor": "Analog Sensor", "digital-sensor": "Digital Sensor",
   voltmeter: "Voltmeter", ammeter: "Ammeter",
-  connector: "Connector", "terminal-block": "Terminal Blk",
-  uart: "UART", rs485: "RS-485", can: "CAN Bus", spi: "SPI", i2c: "I2C",
-  ethernet: "Ethernet", "rc-lpf": "RC Filter", "lc-filter": "LC Filter",
-  ground: "Earth Ground",
+  connector: "Connector", "terminal-block": "Terminal Block",
+  "resistive-load": "Resistive Load", "inductive-load": "Inductive Load",
+  uart: "UART", rs485: "RS-485", can: "CAN Bus",
+  spi: "SPI", i2c: "I2C", ethernet: "Ethernet",
 };
 
-// Counters are tracked per render via a module-level map reset by CircuitCanvas
-// We just use the label or fall back to type + index from node id
 function getDesignator(type: string, nodeId: string): string {
   const prefix = DESIGNATORS[type] ?? "U";
   if (prefix === "GND") return "GND";
-  // Extract index from node id like "node-3"
   const m = nodeId.match(/(\d+)$/);
   const idx = m ? parseInt(m[1]) + 1 : 1;
   return `${prefix}${idx}`;
+}
+
+// Re-color the SVG: replace currentColor references so we can tint
+function tintSvg(svgString: string, color: string): string {
+  return svgString
+    .replace(/stroke="currentColor"/g, `stroke="${color}"`)
+    .replace(/fill="currentColor"/g, `fill="${color}"`)
+    .replace(/color="currentColor"/g, `color="${color}"`);
 }
 
 const CircuitNode = ({ id, data, selected }: NodeProps<ComponentMeta>) => {
   const { type, label, properties, category = "default" } = data;
   const color = CATEGORY_COLORS[category] ?? CATEGORY_COLORS.default;
   const sym = getSymbol(type);
-  const isGround = type === "ground";
+  const [mounted, setMounted] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const onMouseEnter = useCallback(() => {
+    if (hoverTimeout.current) clearTimeout(hoverTimeout.current);
+    setHovered(true);
+  }, []);
+  const onMouseLeave = useCallback(() => {
+    hoverTimeout.current = setTimeout(() => setHovered(false), 80);
+  }, []);
 
   const designator = getDesignator(type, id);
-  const shortName = label ?? SHORT_NAMES[type] ?? type.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const displayName = label ?? DISPLAY_NAMES[type] ?? type.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 
-  // Value string (resistance, voltage, etc.)
+  // Value string from properties
   const valueStr = properties
     ? Object.entries(properties).slice(0, 1).map(([k, v]) => {
         const units: Record<string, string> = {
@@ -104,111 +128,107 @@ const CircuitNode = ({ id, data, selected }: NodeProps<ComponentMeta>) => {
       }).join("")
     : "";
 
+  const tinted = tintSvg(sym.svg, color);
+
   const handleStyle = {
     background: color,
-    border: `2px solid #0d1117`,
-    width: 10,
-    height: 10,
+    border: "2px solid #0d1117",
+    width: 12,
+    height: 12,
     borderRadius: "50%",
-    boxShadow: `0 0 8px ${color}88`,
+    boxShadow: `0 0 6px ${color}66`,
   };
-  const smallHandle = { ...handleStyle, width: 8, height: 8, opacity: 0.7, boxShadow: "none" };
 
   return (
     <div
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       style={{
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         gap: 0,
-        filter: selected ? `drop-shadow(0 0 8px ${color})` : undefined,
+        opacity: mounted ? 1 : 0,
+        transform: mounted ? "scale(1)" : "scale(0.5)",
+        transition: "opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)",
       }}
     >
-      {/* Input handle — left */}
+      {/* Input handle */}
       <Handle type="target" position={Position.Left} id="input" style={handleStyle} />
+      <Handle type="target" position={Position.Top} id="top" style={{ ...handleStyle, width: 9, height: 9, opacity: 0.5 }} />
 
-      {/* Symbol card */}
+      {/* SVG Symbol — no box, just pure SVG like circuitco */}
       <div
         style={{
-          background: "#161b22",
-          border: `1.5px solid ${isGround ? "#444c56" : color}`,
-          borderRadius: 6,
-          padding: isGround ? "6px 10px" : "8px 10px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
           position: "relative",
-          boxShadow: selected
-            ? `0 0 0 2px ${color}44, inset 0 0 12px ${color}11`
-            : `0 2px 8px rgba(0,0,0,0.4)`,
-          transition: "border-color 0.15s, box-shadow 0.15s",
-          minWidth: 60,
+          filter: selected
+            ? `drop-shadow(0 0 10px ${color}88)`
+            : hovered
+            ? `drop-shadow(0 0 6px ${color}55)`
+            : "drop-shadow(0 0 3px rgba(0,0,0,0.5))",
+          transition: "filter 0.2s ease",
         }}
       >
-        {/* Top handle */}
-        <Handle type="target" position={Position.Top} id="top" style={{
-          ...smallHandle,
-          top: -5,
-        }} />
-
-        {/* SVG symbol */}
-        <svg
-          viewBox={sym.viewBox}
-          style={{
-            color,
-            display: "block",
-            overflow: "visible",
-            width: isGround ? 48 : 72,
-            height: isGround ? 32 : 52,
-          }}
-          dangerouslySetInnerHTML={{ __html: sym.svg }}
+        <div
+          style={{ width: 80, height: 60, display: "flex", alignItems: "center", justifyContent: "center" }}
+          dangerouslySetInnerHTML={{ __html: tinted }}
         />
 
-        {/* Bottom handle */}
-        <Handle type="source" position={Position.Bottom} id="bottom" style={{
-          ...smallHandle,
-          bottom: -5,
-        }} />
+        {/* Selected ring */}
+        {selected && (
+          <div
+            style={{
+              position: "absolute",
+              inset: -4,
+              borderRadius: 6,
+              border: `2px solid ${color}`,
+              pointerEvents: "none",
+              boxShadow: `0 0 12px ${color}44`,
+            }}
+          />
+        )}
       </div>
 
-      {/* Label — "DESIGNATOR · Short Name [value]" */}
+      {/* Label — "DESIG · Name [value]" like circuitco */}
       <div
         style={{
-          marginTop: 5,
-          background: "rgba(13,17,23,0.9)",
-          border: `1px solid ${color}44`,
-          borderRadius: 4,
-          padding: "2px 7px",
+          marginTop: 6,
+          background: "rgba(10,14,20,0.95)",
+          border: `2px solid ${color}`,
+          borderRadius: 5,
+          padding: "2px 8px",
           display: "flex",
           alignItems: "center",
-          gap: 4,
-          maxWidth: 140,
+          gap: 5,
+          maxWidth: 160,
           whiteSpace: "nowrap",
+          backdropFilter: "blur(4px)",
+          boxShadow: `0 0 8px ${color}22`,
         }}
       >
         <span style={{
-          fontSize: 9,
+          fontSize: 10,
           fontFamily: "var(--font-mono)",
           fontWeight: 700,
           color,
-          letterSpacing: "0.5px",
+          letterSpacing: "0.4px",
           flexShrink: 0,
         }}>
           {designator}
         </span>
-        <span style={{ width: 1, height: 8, background: `${color}55` }} />
+        <span style={{ width: 1, height: 9, background: `${color}66`, flexShrink: 0 }} />
         <span style={{
-          fontSize: 9.5,
+          fontSize: 10,
           fontFamily: "var(--font-mono)",
-          color: "#8b949e",
+          color: "#c9d1d9",
           overflow: "hidden",
           textOverflow: "ellipsis",
         }}>
-          {shortName}
+          {displayName}
         </span>
         {valueStr && (
           <span style={{
-            fontSize: 9,
+            fontSize: 9.5,
             fontFamily: "var(--font-mono)",
             color: `${color}cc`,
             flexShrink: 0,
@@ -218,8 +238,9 @@ const CircuitNode = ({ id, data, selected }: NodeProps<ComponentMeta>) => {
         )}
       </div>
 
-      {/* Output handle — right */}
+      {/* Output handle */}
       <Handle type="source" position={Position.Right} id="output" style={handleStyle} />
+      <Handle type="source" position={Position.Bottom} id="bottom" style={{ ...handleStyle, width: 9, height: 9, opacity: 0.5 }} />
     </div>
   );
 };

@@ -71,10 +71,14 @@ export function ChatPanel() {
       setHistory([...newHistory, { role: "model", text: result.message }]);
     } catch (err: any) {
       setGenerating(false);
-      setError(err.message);
+      const isApiKeyError = err.message?.includes("NO_API_KEY") || err.message?.includes("402");
+      const displayMsg = isApiKeyError
+        ? "⚠️ No Gemini API key configured.\n\nTo generate circuits:\n1. Get a free key at aistudio.google.com/apikey\n2. Add it to apps/api/.env:\n   GEMINI_API_KEY=your_key_here\n3. Restart the API server"
+        : err.message;
+      setError(displayMsg);
       setMessages((p) => [
         ...p,
-        { id: (Date.now() + 1).toString(), role: "error", content: err.message },
+        { id: (Date.now() + 1).toString(), role: "error", content: displayMsg },
       ]);
     }
 
@@ -91,7 +95,13 @@ export function ChatPanel() {
   return (
     <div className="chat-panel">
       <div className="chat-header">
-        <span className="chat-header-title">Amperon AI</span>
+        <div className="chat-header-left">
+          <svg className="chat-header-icon" width="16" height="16" viewBox="0 0 24 24" fill="var(--accent)" stroke="none">
+            <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z" />
+          </svg>
+          <span className="chat-header-title">Chat</span>
+          <span className="chat-msg-count">{messages.length} messages</span>
+        </div>
         <button
           className="chat-clear-btn"
           onClick={() => { setMessages([]); setHistory([]); clearCanvas(); }}
@@ -99,6 +109,9 @@ export function ChatPanel() {
         >
           Clear
         </button>
+      </div>
+      <div className="chat-header-date">
+        {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
       </div>
 
       <div className="chat-messages">
